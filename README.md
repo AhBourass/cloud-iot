@@ -32,7 +32,7 @@ Deux plans distincts :
 | Mosquitto 2 | Broker MQTT (publish/subscribe) |
 | FastAPI (Python 3.12) | Ingestion MQTT, API REST, endpoint `/metrics` |
 | InfluxDB 2.7 | Stockage des séries temporelles (rétention 30 jours) |
-| Prometheus | Collecte des métriques (modèle pull, toutes les 15 s) |
+| Prometheus | Collecte des métriques (modèle pull, API toutes les 5 s) |
 | Grafana | Dashboards (sources Prometheus et InfluxDB provisionnées) |
 | Docker Compose | Orchestration, réseau privé, volumes, healthchecks |
 | GitHub Actions | CI : flake8, pytest, build Docker, scan Trivy |
@@ -80,7 +80,7 @@ Invoke-RestMethod http://localhost:8000/devices/esp32-01/readings
 
 Après les premières publications, ouvrir [le tableau de bord Grafana](http://localhost:3000/d/cloud-iot-demo).
 Les trois courbes de température et d’humidité permettent de comparer les boîtiers.
-Attendre au moins deux collectes Prometheus pour voir le débit et la latence.
+Ouvrir [Infrastructure](http://localhost:3000/d/cloud-iot-ops) pour le débit et la latence.
 Pour arrêter uniquement la simulation, exécuter `docker compose --profile demo stop simulator`.
 
 Le topic par défaut est `devices/<id>/telemetry`. L’identifiant contient de 1 à 64 caractères
@@ -126,6 +126,36 @@ que le capteur est déconnecté. Les modes demandés sont visibles avec status.
 Le contrôle check_demo.py suppose que les trois capteurs publient des valeurs valides.
 
 Voir [la feuille de route](TODO.md) pour le jumeau numérique 3D.
+
+## Supervision et alertes locales
+
+Le tableau [Salles](http://localhost:3000/d/cloud-iot-demo) affiche les valeurs récentes
+et l’historique InfluxDB. Le tableau [Infrastructure](http://localhost:3000/d/cloud-iot-ops)
+affiche les connexions, les ressources du processus API, le débit et la latence.
+Les deux affichent les alertes Prometheus. Consulter [les règles](http://localhost:9090/alerts)
+pour les détails. Aucune notification externe n’est envoyée.
+
+Prometheus collecte /metrics et évalue les règles toutes les cinq secondes.
+Les limites viennent de app/rooms.py. Les bornes sont inclusives.
+
+| Condition | Confirmation | Règle |
+|---|---|---|
+| Température hors plage | 10 s | TemperatureHorsPlage |
+| Humidité hors plage | 10 s | HumiditeHorsPlage |
+| Mesure absente ou âgée de 15 s au moins, MQTT connecté | 5 s | MesuresAbsentes |
+| Échec de collecte des métriques | 10 s | CollecteAPIIndisponible |
+| API déconnectée du broker | 10 s | MQTTIndisponible |
+| Lecture des salles impossible | 10 s | LectureInfluxIndisponible |
+
+Pour la démo, lancer server heat, lab humidity et equipment offline avec les commandes
+ci-dessus. Observer les états pending puis firing. Prévoir environ 30 secondes, car le
+simulateur, la collecte et l’évaluation ont chacun leur cycle. Rétablir all normal.
+Une règle repasse à inactive lorsque sa condition disparaît. Une mesure trop ancienne
+cesse d’alimenter les alertes de température et d’humidité. Vérifier aussi la fraîcheur
+et la collecte avant de conclure au rétablissement.
+
+Si le profil demo est arrêté sans source de remplacement, les trois salles seront
+signalées sans données. Après modification des règles, relancer docker compose restart prometheus.
 
 ## Endpoints de l'API
 
@@ -177,7 +207,7 @@ Les tests utilisent des mocks : ni broker ni base de données ne sont nécessair
 - Le client MQTT est intégré à l'API : avec plusieurs réplicas, chaque message serait traité
   plusieurs fois. Piste : un worker d'ingestion séparé ou les shared subscriptions MQTT 5.
 - Un seul broker et une seule instance InfluxDB : pas de haute disponibilité.
-- Pas d'alerting (règles Prometheus et Alertmanager à ajouter).
+- Les alertes sont locales, sans envoi de notifications externes.
 
 ## Arborescence
 

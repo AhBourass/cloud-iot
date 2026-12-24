@@ -1,6 +1,6 @@
 {
   "uid": "cloud-iot-demo",
-  "title": "Cloud IoT · Télémétrie",
+  "title": "Cloud IoT · Salles",
   "schemaVersion": 39,
   "refresh": "5s",
   "time": {
@@ -10,69 +10,131 @@
   "panels": [
     {
       "id": 1,
-      "title": "Température",
-      "type": "timeseries",
-      "datasource": {
-        "type": "influxdb",
-        "uid": "influxdb"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "influxdb",
-            "uid": "influxdb"
-          },
-          "query": "from(bucket: v.defaultBucket)\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"telemetry\" and r._field == \"temperature\")\n  |> aggregateWindow(every: v.windowPeriod, fn: mean, createEmpty: false)"
-        }
-      ],
+      "title": "Serveurs  ·  ESP32-01",
+      "type": "stat",
       "gridPos": {
         "x": 0,
         "y": 0,
-        "w": 12,
-        "h": 9
+        "w": 8,
+        "h": 4
       },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "(iot_fresh{room=\"server\"} + ((iot_temperature{room=\"server\"} > bool iot_temperature_max) + (iot_temperature{room=\"server\"} < bool iot_temperature_min)) + 2 * ((iot_humidity{room=\"server\"} > bool iot_humidity_max) + (iot_humidity{room=\"server\"} < bool iot_humidity_min))) or iot_fresh{room=\"server\"}",
+          "legendFormat": "",
+          "instant": true,
+          "range": false
+        }
+      ],
       "fieldConfig": {
         "defaults": {
-          "unit": "celsius",
-          "custom": {
-            "fillOpacity": 10,
-            "lineWidth": 2
-          }
+          "unit": "short",
+          "noValue": "—",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "light-blue"
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Données absentes",
+                  "color": "red",
+                  "index": 0
+                },
+                "1": {
+                  "text": "Normal",
+                  "color": "green",
+                  "index": 1
+                },
+                "2": {
+                  "text": "Température",
+                  "color": "orange",
+                  "index": 2
+                },
+                "3": {
+                  "text": "Humidité",
+                  "color": "orange",
+                  "index": 3
+                },
+                "4": {
+                  "text": "Deux écarts",
+                  "color": "red",
+                  "index": 4
+                }
+              }
+            }
+          ]
         },
         "overrides": []
       }
     },
     {
       "id": 2,
-      "title": "Humidité relative",
-      "type": "timeseries",
+      "title": "Température",
+      "type": "stat",
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 4,
+        "h": 3
+      },
       "datasource": {
-        "type": "influxdb",
-        "uid": "influxdb"
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        }
       },
       "targets": [
         {
-          "refId": "A",
           "datasource": {
-            "type": "influxdb",
-            "uid": "influxdb"
+            "type": "prometheus",
+            "uid": "prometheus"
           },
-          "query": "from(bucket: v.defaultBucket)\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"telemetry\" and r._field == \"humidity\")\n  |> aggregateWindow(every: v.windowPeriod, fn: mean, createEmpty: false)"
+          "refId": "A",
+          "expr": "iot_temperature{room=\"server\"}",
+          "legendFormat": "",
+          "instant": true,
+          "range": false
         }
       ],
-      "gridPos": {
-        "x": 12,
-        "y": 0,
-        "w": 12,
-        "h": 9
-      },
       "fieldConfig": {
         "defaults": {
-          "unit": "percent",
-          "custom": {
-            "fillOpacity": 10,
-            "lineWidth": 2
+          "unit": "celsius",
+          "noValue": "—",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "light-blue"
           }
         },
         "overrides": []
@@ -80,35 +142,49 @@
     },
     {
       "id": 3,
-      "title": "Messages par seconde",
-      "type": "timeseries",
+      "title": "Humidité",
+      "type": "stat",
+      "gridPos": {
+        "x": 4,
+        "y": 4,
+        "w": 4,
+        "h": 3
+      },
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        }
+      },
       "targets": [
         {
-          "refId": "A",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (status) (rate(mqtt_messages_received_total[1m]))",
-          "legendFormat": "{{status}}"
+          "refId": "A",
+          "expr": "iot_humidity{room=\"server\"}",
+          "legendFormat": "",
+          "instant": true,
+          "range": false
         }
       ],
-      "gridPos": {
-        "x": 0,
-        "y": 9,
-        "w": 12,
-        "h": 9
-      },
       "fieldConfig": {
         "defaults": {
-          "unit": "ops",
-          "custom": {
-            "fillOpacity": 10,
-            "lineWidth": 2
+          "unit": "percent",
+          "noValue": "—",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "light-blue"
           }
         },
         "overrides": []
@@ -116,39 +192,619 @@
     },
     {
       "id": 4,
-      "title": "Écriture InfluxDB · 95e percentile",
-      "type": "timeseries",
+      "title": "Laboratoire  ·  Arduino-01",
+      "type": "stat",
+      "gridPos": {
+        "x": 8,
+        "y": 0,
+        "w": 8,
+        "h": 4
+      },
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "(iot_fresh{room=\"lab\"} + ((iot_temperature{room=\"lab\"} > bool iot_temperature_max) + (iot_temperature{room=\"lab\"} < bool iot_temperature_min)) + 2 * ((iot_humidity{room=\"lab\"} > bool iot_humidity_max) + (iot_humidity{room=\"lab\"} < bool iot_humidity_min))) or iot_fresh{room=\"lab\"}",
+          "legendFormat": "",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "—",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "light-blue"
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Données absentes",
+                  "color": "red",
+                  "index": 0
+                },
+                "1": {
+                  "text": "Normal",
+                  "color": "green",
+                  "index": 1
+                },
+                "2": {
+                  "text": "Température",
+                  "color": "orange",
+                  "index": 2
+                },
+                "3": {
+                  "text": "Humidité",
+                  "color": "orange",
+                  "index": 3
+                },
+                "4": {
+                  "text": "Deux écarts",
+                  "color": "red",
+                  "index": 4
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 5,
+      "title": "Température",
+      "type": "stat",
+      "gridPos": {
+        "x": 8,
+        "y": 4,
+        "w": 4,
+        "h": 3
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "iot_temperature{room=\"lab\"}",
+          "legendFormat": "",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "celsius",
+          "noValue": "—",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "light-blue"
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 6,
+      "title": "Humidité",
+      "type": "stat",
+      "gridPos": {
+        "x": 12,
+        "y": 4,
+        "w": 4,
+        "h": 3
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "iot_humidity{room=\"lab\"}",
+          "legendFormat": "",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "noValue": "—",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "light-blue"
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 7,
+      "title": "Équipements  ·  ESP32-02",
+      "type": "stat",
+      "gridPos": {
+        "x": 16,
+        "y": 0,
+        "w": 8,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "(iot_fresh{room=\"equipment\"} + ((iot_temperature{room=\"equipment\"} > bool iot_temperature_max) + (iot_temperature{room=\"equipment\"} < bool iot_temperature_min)) + 2 * ((iot_humidity{room=\"equipment\"} > bool iot_humidity_max) + (iot_humidity{room=\"equipment\"} < bool iot_humidity_min))) or iot_fresh{room=\"equipment\"}",
+          "legendFormat": "",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "—",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "light-blue"
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Données absentes",
+                  "color": "red",
+                  "index": 0
+                },
+                "1": {
+                  "text": "Normal",
+                  "color": "green",
+                  "index": 1
+                },
+                "2": {
+                  "text": "Température",
+                  "color": "orange",
+                  "index": 2
+                },
+                "3": {
+                  "text": "Humidité",
+                  "color": "orange",
+                  "index": 3
+                },
+                "4": {
+                  "text": "Deux écarts",
+                  "color": "red",
+                  "index": 4
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 8,
+      "title": "Température",
+      "type": "stat",
+      "gridPos": {
+        "x": 16,
+        "y": 4,
+        "w": 4,
+        "h": 3
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "iot_temperature{room=\"equipment\"}",
+          "legendFormat": "",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "celsius",
+          "noValue": "—",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "light-blue"
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 9,
+      "title": "Humidité",
+      "type": "stat",
+      "gridPos": {
+        "x": 20,
+        "y": 4,
+        "w": 4,
+        "h": 3
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "iot_humidity{room=\"equipment\"}",
+          "legendFormat": "",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "noValue": "—",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "light-blue"
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 10,
+      "title": "Température  ·  historique",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 7,
+        "w": 12,
+        "h": 9
+      },
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influxdb"
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
       },
       "targets": [
         {
           "refId": "A",
           "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
+            "type": "influxdb",
+            "uid": "influxdb"
           },
-          "expr": "histogram_quantile(0.95, sum by (le) (rate(influx_write_seconds_bucket[2m])))",
-          "legendFormat": "p95"
+          "query": "from(bucket: v.defaultBucket)\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"telemetry\" and r._field == \"temperature\")\n  |> filter(fn: (r) => r.device_id == \"esp32-01\" or r.device_id == \"arduino-01\" or r.device_id == \"esp32-02\")\n  |> aggregateWindow(every: v.windowPeriod, fn: mean, createEmpty: true)"
         }
       ],
-      "gridPos": {
-        "x": 12,
-        "y": 9,
-        "w": 12,
-        "h": 9
-      },
       "fieldConfig": {
         "defaults": {
-          "unit": "s",
+          "unit": "celsius",
+          "noValue": "—",
+          "color": {
+            "mode": "palette-classic",
+            "fixedColor": "light-blue"
+          },
           "custom": {
+            "lineWidth": 2,
             "fillOpacity": 10,
-            "lineWidth": 2
-          }
+            "spanNulls": false
+          },
+          "displayName": "${__field.labels.device_id}"
         },
         "overrides": []
       }
+    },
+    {
+      "id": 11,
+      "title": "Humidité relative  ·  historique",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 7,
+        "w": 12,
+        "h": 9
+      },
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influxdb"
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb"
+          },
+          "query": "from(bucket: v.defaultBucket)\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"telemetry\" and r._field == \"humidity\")\n  |> filter(fn: (r) => r.device_id == \"esp32-01\" or r.device_id == \"arduino-01\" or r.device_id == \"esp32-02\")\n  |> aggregateWindow(every: v.windowPeriod, fn: mean, createEmpty: true)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "noValue": "—",
+          "color": {
+            "mode": "palette-classic",
+            "fixedColor": "light-blue"
+          },
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "spanNulls": false
+          },
+          "displayName": "${__field.labels.device_id}"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 12,
+      "title": "Alertes actives",
+      "type": "stat",
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "ALERTS{alertstate=\"firing\"} or (up{job=\"api\"} * 0 unless on() ALERTS{alertstate=\"firing\"})",
+          "legendFormat": "{{alertname}} {{room}}",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "—",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "light-blue"
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Aucune",
+                  "color": "green",
+                  "index": 0
+                },
+                "1": {
+                  "text": "Active",
+                  "color": "red",
+                  "index": 1
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 13,
+      "title": "En observation",
+      "type": "stat",
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 12,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "ALERTS{alertstate=\"pending\"} or (up{job=\"api\"} * 0 unless on() ALERTS{alertstate=\"pending\"})",
+          "legendFormat": "{{alertname}} {{room}}",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "—",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "light-blue"
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Aucune",
+                  "color": "green",
+                  "index": 0
+                },
+                "1": {
+                  "text": "En attente",
+                  "color": "orange",
+                  "index": 1
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      }
+    }
+  ],
+  "links": [
+    {
+      "title": "Infrastructure",
+      "url": "/d/cloud-iot-ops",
+      "type": "link",
+      "targetBlank": false
+    },
+    {
+      "title": "Règles et incidents",
+      "url": "http://localhost:9090/alerts",
+      "type": "link",
+      "targetBlank": false
     }
   ]
 }

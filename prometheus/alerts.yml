@@ -1,0 +1,43 @@
+groups:
+  - name: cloud-iot
+    interval: 5s
+    rules:
+      - alert: TemperatureHorsPlage
+        expr: iot_temperature > iot_temperature_max or iot_temperature < iot_temperature_min
+        for: 10s
+        labels: {severity: warning}
+        annotations:
+          summary: '{{ $labels.room }} · température hors plage ({{ $value }} °C)'
+          description: 'Vérifier le refroidissement et le capteur {{ $labels.device }}.'
+      - alert: HumiditeHorsPlage
+        expr: iot_humidity > iot_humidity_max or iot_humidity < iot_humidity_min
+        for: 10s
+        labels: {severity: warning}
+        annotations:
+          summary: '{{ $labels.room }} · humidité hors plage ({{ $value }} %)'
+          description: 'Vérifier la ventilation et le capteur {{ $labels.device }}.'
+      - alert: MesuresAbsentes
+        expr: (iot_fresh == 0) and on(job, instance) (iot_mqtt_up == 1)
+        for: 5s
+        labels: {severity: critical}
+        annotations:
+          summary: '{{ $labels.room }} · aucune mesure valide récente'
+          description: 'Contrôler le simulateur, les messages rejetés et {{ $labels.device }}.'
+      - alert: CollecteAPIIndisponible
+        expr: up{job="api"} == 0 or absent(up{job="api"})
+        for: 10s
+        labels: {severity: critical}
+        annotations:
+          summary: 'Prometheus ne peut pas collecter les métriques de l’API.'
+      - alert: MQTTIndisponible
+        expr: iot_mqtt_up == 0
+        for: 10s
+        labels: {severity: critical}
+        annotations:
+          summary: 'L’API est déconnectée du broker MQTT.'
+      - alert: LectureInfluxIndisponible
+        expr: iot_influx_up == 0
+        for: 10s
+        labels: {severity: critical}
+        annotations:
+          summary: 'L’API ne peut pas lire les mesures InfluxDB.'

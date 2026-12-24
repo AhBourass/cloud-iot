@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException, Path, Query, Response
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
-from app import influx
+from app import influx, monitor
 from app.models import Telemetry
 from app.rooms import ROOMS, status
 from app.mqtt_client import create_client
@@ -107,4 +107,10 @@ def rooms():
 
 @app.get("/metrics")
 def metrics():
-    return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
+    client = getattr(app.state, "mqtt", None)
+    try:
+        data = rooms()
+    except HTTPException:
+        data = None
+    extra = monitor.snapshot(data, bool(client and client.is_connected()))
+    return Response(generate_latest() + extra, media_type=CONTENT_TYPE_LATEST)
