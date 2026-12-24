@@ -26,12 +26,13 @@ services:
   simulator:
     profiles: ["demo"]
     build: .
-    command: ["python", "/code/scripts/simulate_device.py"]
+    entrypoint: ["python", "-c"]
+    command: ["from scripts.simulate_device import simulate; simulate()"]
     environment:
       - MQTT_DEVICE_USER=${MQTT_DEVICE_USER}
       - MQTT_DEVICE_PASSWORD=${MQTT_DEVICE_PASSWORD}
-    volumes:
-      - ./scripts:/code/scripts:ro
+    tmpfs:
+      - /tmp
     networks: [iot-net]
     depends_on:
       api:

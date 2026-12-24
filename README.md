@@ -75,7 +75,7 @@ docker compose logs --tail 10 simulator
 # Depuis Windows avec Python 3, vérifier les trois flux pendant 20 s maximum
 py scripts/check_demo.py
 Invoke-RestMethod http://localhost:8000/health
-Invoke-RestMethod http://localhost:8000/devices/demo-01/readings
+Invoke-RestMethod http://localhost:8000/devices/esp32-01/readings
 ```
 
 Après les premières publications, ouvrir [le tableau de bord Grafana](http://localhost:3000/d/cloud-iot-demo).
@@ -91,6 +91,41 @@ pour la pièce surveillée.
 
 Un message invalide (`{"temperature":500}`) est rejeté, journalisé, et compté dans la métrique
 `mqtt_messages_received_total{status="invalid_payload"}`.
+
+## Simulation des salles
+
+| Salle | Capteur virtuel | Température (°C) | Humidité (%) |
+|---|---|---|---|
+| server | esp32-01 | 18–24 | 35–55 |
+| lab | arduino-01 | 20–27 | 40–65 |
+| equipment | esp32-02 | 22–30 | 35–60 |
+
+Ces plages servent à la démonstration. Toutes les cinq secondes, le modèle réduit de 32 %
+l’écart à la cible et ajoute une petite variation. Le temps est accéléré.
+
+Dans PowerShell, exécuter les commandes une par une depuis le dossier du projet.
+Observer [les mesures des trois salles](http://localhost:8000/rooms) entre les étapes.
+
+```powershell
+docker compose exec simulator python -m scripts.simulate_device server heat
+docker compose exec simulator python -m scripts.simulate_device lab humidity
+docker compose exec simulator python -m scripts.simulate_device equipment offline
+docker compose exec simulator python -m scripts.simulate_device status
+docker compose exec simulator python -m scripts.simulate_device all normal
+```
+
+Chaque salle accepte un seul scénario à la fois. heat vise 45 °C, humidity vise 90 %,
+offline suspend les envois et fault envoie 500 °C pour tester le rejet par l’API.
+normal rétablit progressivement les valeurs. Les commandes sont temporaires et locales
+au conteneur. Un redémarrage du simulateur réinitialise les scénarios.
+
+GET /rooms affiche la dernière mesure valide sur 24 h. normal et out_of_range indiquent
+si elle respecte les plages. stale indique au moins 15 secondes sans nouvelle mesure
+valide, no_data une absence de mesure sur 24 h. Une donnée ancienne ne prouve pas
+que le capteur est déconnecté. Les modes demandés sont visibles avec status.
+Le contrôle check_demo.py suppose que les trois capteurs publient des valeurs valides.
+
+Voir [la feuille de route](TODO.md) pour le jumeau numérique 3D.
 
 ## Endpoints de l'API
 

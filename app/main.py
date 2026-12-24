@@ -1,4 +1,5 @@
 import logging
+from datetime import datetime, timezone
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Path, Query, Response
@@ -6,6 +7,7 @@ from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
 from app import influx
 from app.models import Telemetry
+from app.rooms import ROOMS, status
 from app.mqtt_client import create_client
 
 logging.basicConfig(
@@ -80,6 +82,27 @@ def readings(
         logger.exception("Lecture InfluxDB impossible")
         raise HTTPException(status_code=503, detail="InfluxDB indisponible")
     return {"device_id": device_id, "count": len(data), "readings": data}
+
+
+@app.get("/rooms")
+def rooms():
+    result = {}
+    for key, room in ROOMS.items():
+        try:
+            readings = influx.read_readings(room.device, 1)
+        except Exception:
+            logger.exception("Lecture impossible pour %s", key)
+            raise HTTPException(status_code=503, detail="InfluxDB indisponible")
+        latest = readings[0] if readings else None
+        result[key] = {
+            "name": room.name,
+            "device_id": room.device,
+            "temperature_range": room.temperature,
+            "humidity_range": room.humidity,
+            "latest": latest,
+            "status": status(room, latest, datetime.now(timezone.utc)),
+        }
+    return result
 
 
 @app.get("/metrics")

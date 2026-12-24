@@ -14,7 +14,7 @@ def main():
     if get("/ready")["status"] != "ok":
         raise SystemExit("API indisponible")
     start = datetime.now(timezone.utc)
-    pending = {"demo-01", "demo-02", "demo-03"}
+    pending = {room["device_id"] for room in get("/rooms").values()}
     deadline = time.monotonic() + 20
     while pending and time.monotonic() < deadline:
         for device in sorted(pending):
