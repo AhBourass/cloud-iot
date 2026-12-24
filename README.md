@@ -46,7 +46,7 @@ git clone https://github.com/AhBourass/cloud-iot.git
 cd cloud-iot
 cp .env.example .env        # PowerShell : Copy-Item .env.example .env
 docker compose up -d --build
-docker compose ps           # tous les services doivent être "healthy" ou "Up"
+docker compose ps           # vérifier les services actifs
 ```
 
 Pensez à modifier les valeurs de `.env` (mots de passe, token) avant tout usage réel.
@@ -63,26 +63,31 @@ Pensez à modifier les valeurs de `.env` (mots de passe, token) avant tout usage
 
 ## Tester la chaîne
 
-Publier une mesure :
+Au premier démarrage, `mqtt-init` crée les comptes API et boîtier dans le volume
+`mosquitto_auth`, puis se termine avec le code 0. Si le fichier existe déjà, il est conservé.
+Les identifiants MQTT du fichier `.env` doivent alors correspondre aux comptes existants.
 
-```bash
-docker exec mosquitto mosquitto_pub -t "devices/esp32-01/telemetry" -q 1 \
-  -m '{"temperature":23.4,"humidity":55.2}'
-```
-
-PowerShell (les guillemets du JSON passent par l'entrée standard) :
+Pour simuler trois boîtiers qui publient toutes les cinq secondes, exécuter dans PowerShell
 
 ```powershell
-'{"temperature":23.4,"humidity":55.2}' | docker exec -i mosquitto mosquitto_pub -t "devices/esp32-01/telemetry" -q 1 -s
+docker compose --profile demo up -d --build
+docker compose logs --tail 10 simulator
+# Depuis Windows avec Python 3, vérifier les trois flux pendant 20 s maximum
+py scripts/check_demo.py
+Invoke-RestMethod http://localhost:8000/health
+Invoke-RestMethod http://localhost:8000/devices/demo-01/readings
 ```
 
-Vérifier :
+Après les premières publications, ouvrir [le tableau de bord Grafana](http://localhost:3000/d/cloud-iot-demo).
+Les trois courbes de température et d’humidité permettent de comparer les boîtiers.
+Attendre au moins deux collectes Prometheus pour voir le débit et la latence.
+Pour arrêter uniquement la simulation, exécuter `docker compose --profile demo stop simulator`.
 
-```bash
-curl http://localhost:8000/health
-curl http://localhost:8000/devices/esp32-01/readings
-curl http://localhost:8000/metrics | grep mqtt_messages
-```
+Le topic par défaut est `devices/<id>/telemetry`. L’identifiant contient de 1 à 64 caractères
+(lettres ASCII, chiffres, tiret ou tiret bas). MQTT et HTTP exigent exactement deux nombres JSON
+sans guillemets, `temperature` de −50 à 100 °C et `humidity` de 0 à 100 %, bornes incluses.
+Les booléens et les champs supplémentaires sont refusés. Une valeur valide peut être anormale
+pour la pièce surveillée.
 
 Un message invalide (`{"temperature":500}`) est rejeté, journalisé, et compté dans la métrique
 `mqtt_messages_received_total{status="invalid_payload"}`.
@@ -91,6 +96,8 @@ Un message invalide (`{"temperature":500}`) est rejeté, journalisé, et compté
 
 | Méthode | Route | Rôle |
 |---------|-------|------|
+| GET | `/live` | L’API répond (200), sans interroger les dépendances |
+| GET | `/ready` | Contrôle Docker (200 si MQTT est connecté et InfluxDB répond, sinon 503) |
 | GET | `/health` | État de l'API et de ses dépendances (InfluxDB, MQTT) |
 | POST | `/devices/{id}/readings` | Ingestion d'une mesure par HTTP |
 | GET | `/devices/{id}/readings` | Dernières mesures d'un boîtier |
@@ -102,7 +109,7 @@ Topics MQTT : `devices/<device_id>/telemetry` (abonnement `devices/+/telemetry`,
 
 ```bash
 pip install -r requirements-dev.txt
-flake8 app tests
+flake8 app tests scripts
 pytest -v
 ```
 
@@ -130,12 +137,10 @@ Les tests utilisent des mocks : ni broker ni base de données ne sont nécessair
 
   - Mosquitto est authentifié (`password_file`) mais sans TLS ni ACL par topic : les identifiants
     circulent en clair sur le port 1883.
-  (`password_file`, ACL par topic) et MQTT sur TLS (port 8883).
 - Tous les ports sont publiés pour faciliter les tests locaux : en production, un reverse proxy
   avec TLS serait le seul point d'entrée.
 - Le client MQTT est intégré à l'API : avec plusieurs réplicas, chaque message serait traité
   plusieurs fois. Piste : un worker d'ingestion séparé ou les shared subscriptions MQTT 5.
-- Le dashboard Grafana est créé manuellement (seules les datasources sont provisionnées).
 - Un seul broker et une seule instance InfluxDB : pas de haute disponibilité.
 - Pas d'alerting (règles Prometheus et Alertmanager à ajouter).
 
@@ -146,7 +151,7 @@ app/            code de l'API (FastAPI, client MQTT, InfluxDB, métriques)
 tests/          tests pytest
 mosquitto/      configuration du broker
 prometheus/     configuration de la collecte
-grafana/        provisioning des datasources
+grafana/        sources et tableau de bord provisionnés
 .github/        workflow CI
 Dockerfile, docker-compose.yml, requirements*.txt, .env.example
 ```

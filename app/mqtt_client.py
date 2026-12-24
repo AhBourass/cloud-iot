@@ -14,7 +14,11 @@ logger = logging.getLogger(__name__)
 def handle_message(topic: str, payload: bytes) -> bool:
     """Valide un message MQTT et l'écrit dans InfluxDB."""
     parts = topic.split("/")
-    if len(parts) != 3 or not is_valid_device_id(parts[1]):
+    if (
+        len(parts) != 3
+        or not is_valid_device_id(parts[1])
+        or not mqtt.topic_matches_sub(config.MQTT_TOPIC, topic)
+    ):
         logger.warning("Topic invalide : %s", topic)
         MESSAGES.labels(status="invalid_topic").inc()
         return False
@@ -54,6 +58,8 @@ def on_message(client, userdata, msg):
 
 def create_client() -> mqtt.Client:
     client = mqtt.Client(client_id="fastapi-ingestor")
+    if config.MQTT_USER:
+        client.username_pw_set(config.MQTT_USER, config.MQTT_PASSWORD)
     client.on_connect = on_connect
     client.on_message = on_message
     client.connect_async(config.MQTT_HOST, config.MQTT_PORT, keepalive=60)

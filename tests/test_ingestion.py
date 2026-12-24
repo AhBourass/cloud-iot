@@ -1,5 +1,6 @@
 import json
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
@@ -58,3 +59,29 @@ def test_post_reading_stores(monkeypatch):
 def test_post_reading_invalid_payload():
     response = client.post("/devices/esp32-01/readings", json={"temperature": 500})
     assert response.status_code == 422
+
+
+@pytest.mark.parametrize("topic", [
+    "other/esp32/telemetry", "devices/esp32/commands", "devices//telemetry",
+    "devices/bad id/telemetry", "devices/abc\n/telemetry", "devices/a/b/telemetry",
+    f"devices/{'a' * 65}/telemetry",
+])
+def test_reject_wrong_topic(monkeypatch, topic):
+    writes = []
+    monkeypatch.setattr("app.mqtt_client.write_reading", lambda *args: writes.append(args))
+    assert not handle_message(topic, b'{"temperature": 21, "humidity": 50}')
+    assert not writes
+
+
+@pytest.mark.parametrize("data", [
+    {"temperature": True, "humidity": 50},
+    {"temperature": 22, "humidity": "50"},
+    {"temperature": 22, "humidity": 50, "unexpected": 1},
+])
+def test_strict_input_on_both_routes(monkeypatch, data):
+    writes = []
+    for module in ("app.main.influx", "app.mqtt_client"):
+        monkeypatch.setattr(module + ".write_reading", lambda *args: writes.append(args))
+    assert not handle_message(TOPIC, json.dumps(data).encode())
+    assert client.post("/devices/test/readings", json=data).status_code == 422
+    assert not writes

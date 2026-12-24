@@ -27,9 +27,18 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="Cloud-IoT API", lifespan=lifespan)
 
 
+@app.get("/live")
+def live():
+    return {"status": "ok"}
+
+
 @app.get("/health")
 def health():
-    influx_ok = influx.ping()
+    try:
+        influx_ok = influx.ping()
+    except Exception:
+        logger.exception("Échec du contrôle InfluxDB")
+        influx_ok = False
     mqtt_client = getattr(app.state, "mqtt", None)
     mqtt_ok = bool(mqtt_client and mqtt_client.is_connected())
     return {
@@ -37,6 +46,14 @@ def health():
         "influxdb": influx_ok,
         "mqtt": mqtt_ok,
     }
+
+
+@app.get("/ready", responses={503: {"description": "Dépendance indisponible"}})
+def ready(response: Response):
+    report = health()
+    if report["status"] != "ok":
+        response.status_code = 503
+    return report
 
 
 @app.post("/devices/{device_id}/readings", status_code=201)

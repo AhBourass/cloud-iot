@@ -1,3 +1,4 @@
+import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
@@ -28,3 +29,24 @@ def test_health_degraded_when_influx_down(monkeypatch):
     body = response.json()
     assert body["status"] == "degraded"
     assert body["influxdb"] is False
+
+
+@pytest.mark.parametrize("mqtt,db", [(True, True), (False, True), (True, False), (False, False)])
+def test_readiness(monkeypatch, mqtt, db):
+    monkeypatch.setattr("app.main.influx.ping", lambda: db)
+    monkeypatch.setattr(app.state, "mqtt", FakeMqtt(mqtt), raising=False)
+    response = client.get("/ready")
+    assert response.status_code == (200 if mqtt and db else 503)
+    assert response.json()["mqtt"] is mqtt
+    assert response.json()["influxdb"] is db
+    assert client.get("/health").status_code == 200
+
+
+def test_database_timeout(monkeypatch):
+    def timeout():
+        raise TimeoutError()
+
+    monkeypatch.setattr("app.main.influx.ping", timeout)
+    assert client.get("/ready").json()["influxdb"] is False
+    assert client.get("/ready").status_code == 503
+    assert client.get("/live").status_code == 200

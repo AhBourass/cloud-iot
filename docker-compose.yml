@@ -1,5 +1,47 @@
 services:
+  mqtt-init:
+    image: eclipse-mosquitto:2
+    user: "0:0"
+    network_mode: none
+    environment:
+      - MQTT_API_USER=${MQTT_API_USER}
+      - MQTT_API_PASSWORD=${MQTT_API_PASSWORD}
+      - MQTT_DEVICE_USER=${MQTT_DEVICE_USER}
+      - MQTT_DEVICE_PASSWORD=${MQTT_DEVICE_PASSWORD}
+    volumes:
+      - mosquitto_auth:/auth
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        if [ -s /auth/passwd ]; then exit 0; fi
+        umask 077
+        test -n "$$MQTT_API_USER" && test -n "$$MQTT_API_PASSWORD" || exit 1
+        test -n "$$MQTT_DEVICE_USER" && test -n "$$MQTT_DEVICE_PASSWORD" || exit 1
+        test "$$MQTT_DEVICE_USER" != "$$MQTT_API_USER"
+        mosquitto_passwd -b -c /auth/passwd.tmp "$$MQTT_API_USER" "$$MQTT_API_PASSWORD"
+        mosquitto_passwd -b /auth/passwd.tmp "$$MQTT_DEVICE_USER" "$$MQTT_DEVICE_PASSWORD"
+        chown mosquitto:mosquitto /auth/passwd.tmp
+        mv /auth/passwd.tmp /auth/passwd
+
+  simulator:
+    profiles: ["demo"]
+    build: .
+    command: ["python", "/code/scripts/simulate_device.py"]
+    environment:
+      - MQTT_DEVICE_USER=${MQTT_DEVICE_USER}
+      - MQTT_DEVICE_PASSWORD=${MQTT_DEVICE_PASSWORD}
+    volumes:
+      - ./scripts:/code/scripts:ro
+    networks: [iot-net]
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: on-failure
+
   mosquitto:
+    depends_on:
+      mqtt-init:
+        condition: service_completed_successfully
     image: eclipse-mosquitto:2
     container_name: mosquitto
     ports:
@@ -63,7 +105,7 @@ services:
     networks:
       - iot-net
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/ready', timeout=4)"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -103,6 +145,7 @@ services:
       INFLUX_TOKEN: ${INFLUX_TOKEN}
     volumes:
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/etc/grafana/cloud-iot:ro
       - grafana_data:/var/lib/grafana
     depends_on:
       prometheus:

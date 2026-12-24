@@ -19,7 +19,7 @@ query_api = client.query_api()
 
 
 def is_valid_device_id(device_id: str) -> bool:
-    return bool(_DEVICE_ID_RE.match(device_id))
+    return bool(_DEVICE_ID_RE.fullmatch(device_id))
 
 
 def write_reading(device_id: str, reading: Telemetry) -> None:

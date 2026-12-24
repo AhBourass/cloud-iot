@@ -21,3 +21,10 @@ def test_valid_payload():
 def test_invalid_payloads(payload):
     with pytest.raises(ValidationError):
         Telemetry(**payload)
+
+
+@pytest.mark.parametrize("temperature,humidity", [(-50, 0), (100, 100)])
+def test_inclusive_limits(temperature, humidity):
+    reading = Telemetry(temperature=temperature, humidity=humidity)
+    assert reading.temperature == temperature
+    assert reading.humidity == humidity
