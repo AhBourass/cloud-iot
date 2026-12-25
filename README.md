@@ -92,6 +92,51 @@ pour la pièce surveillée.
 Un message invalide (`{"temperature":500}`) est rejeté, journalisé, et compté dans la métrique
 `mqtt_messages_received_total{status="invalid_payload"}`.
 
+## Jumeau numérique 3D
+
+Depuis la racine du dépôt, lancer `docker compose --profile demo up -d --build`, puis ouvrir
+[CloudTwin](http://localhost:8080) dans un navigateur compatible WebGL 2. Le modèle et le
+moteur Three.js sont fournis localement. Le port 8080 est réservé à la machine hôte.
+Le service de démonstration permet de modifier la simulation sans authentification.
+Ne pas le publier sur Internet.
+
+Faire pivoter la vue par glissement, zoomer avec la molette et cliquer sur une salle
+ou son nom. Vue d’ensemble réinitialise la caméra. Les sélecteurs pilotent les mêmes
+scénarios que la ligne de commande. La commande change les conditions simulées.
+Les indicateurs dépendent des relevés reçus et des alertes, indépendamment de la commande.
+
+Toutes les cinq secondes, le navigateur demande /state au simulateur. Celui-ci lit
+/rooms sur l’API et /api/v1/alerts sur Prometheus. Vert indique une valeur normale,
+orange une anomalie ou une alerte en attente, rouge une alerte confirmée et gris des
+mesures indisponibles sans alerte. Un tiret remplace les valeurs périmées.
+
+### Démonstration orale
+
+1. Montrer les trois salles au repos et les dernières valeurs de chaque capteur.
+2. Sélectionner Surchauffe pour les serveurs, Humidité élevée au laboratoire et
+   Déconnexion dans la salle des équipements. Comparer les relevés à Grafana.
+3. Montrer la transition orange puis rouge et les règles dans Prometheus.
+4. Rétablir les trois salles. Attendre le retour des valeurs normales.
+5. Tester Capteur défectueux séparément. Montrer le rejet de 500 °C dans les
+   métriques, puis rétablir les salles. Expliquer la différence entre absence
+   de données valides et absence de transmission.
+
+### Modifier la scène
+
+Ouvrir `twin/facility.blend` dans Blender. Conserver les parents server, lab, equipment
+et les objets sensor_server, sensor_lab et sensor_equipment. Exporter en glTF binaire
+vers `web/facility.glb`. Le script `twin/build.py` reconstruit le modèle d’origine
+dans son dossier et remplace le fichier Blender. Sauvegarder les modifications avant
+de le relancer dans une instance séparée de Blender en arrière-plan.
+
+Le code de la vue se trouve dans `twin/viewer.js`. Pour reconstruire le fichier livré,
+exécuter depuis la racine avec Node.js dans un environnement de développement.
+
+```powershell
+npm install --no-save --package-lock=false three@0.180.0 esbuild@0.25.12
+npx esbuild twin/viewer.js --bundle --minify --outfile=web/viewer.js
+```
+
 ## Simulation des salles
 
 | Salle | Capteur virtuel | Température (°C) | Humidité (%) |
