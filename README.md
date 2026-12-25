@@ -110,6 +110,29 @@ Toutes les cinq secondes, le navigateur demande /state au simulateur. Celui-ci l
 orange une anomalie ou une alerte en attente, rouge une alerte confirmée et gris des
 mesures indisponibles sans alerte. Un tiret remplace les valeurs périmées.
 
+### Démo guidée · 105 secondes
+
+Passer en plein écran et cliquer sur **Démo guidée** pour exécuter les scénarios
+sur les capteurs du profil demo. Le bouton de réinitialisation interrompt la séquence.
+
+| Temps | Action du simulateur |
+|---|---|
+| 0 s | Panne du refroidissement des serveurs |
+| 12 s | Humidité élevée au laboratoire |
+| 24 s | Interruption du signal des équipements |
+| 62 s | Retour des trois consignes à la normale |
+| 105 s | Fin du mode guidé et réactivation des commandes individuelles |
+
+Le simulateur pilote la séquence même si la page est fermée. Les alertes suivent les
+données réelles de Prometheus et peuvent se décaler par rapport à ces actions. Les
+points animés symbolisent la disponibilité de mesures récentes. Cliquer sur une salle
+pour isoler son modèle et examiner les écarts sur ordinateur.
+
+Les mini-graphiques montrent les cinq dernières minutes de mesures disponibles avec
+une échelle verticale indépendante. Ouvrir le journal pour exporter les 250 dernières
+transitions observées dans cet onglet (CSV horodaté en UTC). Le journal de session
+disparaît au rechargement. L’historique de mesures reste dans InfluxDB.
+
 ### Démonstration orale
 
 1. Montrer les trois salles au repos et les dernières valeurs de chaque capteur.

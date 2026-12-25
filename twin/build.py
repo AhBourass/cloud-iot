@@ -6,7 +6,7 @@ from pathlib import Path
 out = Path(__file__).resolve().parent
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
-colors = dict(base='243549', wall='a7c0d0', tile='cfdee5', white='f2f7fc', steel='718799',
+colors = dict(base='243549', wall='72899f', tile='b1c2d2', white='f2f7fc', steel='718799',
               ink='122339', black='081728', blue='2777da', cyan='38d8ff', teal='0bb9a1',
               mint='7deaca', amber='ffac38', orange='ed6428', red='ff4964', purple='9574ee')
 mats={}
@@ -89,8 +89,7 @@ for i,key in enumerate(['server','lab','equipment']):
         for x in [-1.8,1.8]:
             box(x,-1.44,.56,1.45,1.12,1.04,'white')
             cyl(x,-1.44,1.11,.48,.08,'ink')
-            for k in range(5):
-                box(x,-1.44,1.16,.87,.047,.04,'steel').rotation_euler.z=k*math.pi/5
+            cyl(x,-1.44,1.17,.11,.16,'steel')
             for j in range(5):
                 box(x,-2.01,.36+j*.12,1.12,.045,.05,'steel')
         for j in range(6):
@@ -147,6 +146,73 @@ for i,key in enumerate(['server','lab','equipment']):
             box(x,-1.12,1.68,.7,.68,.26,'amber')
         for j in range(22):
             box(-2.67+j*.25,-2.46,.05,.136,.46,.025,'amber' if j%2 else 'ink').rotation_euler.z=-.32
+    # Layered plinth, recessed channels, service lights and corner posts
+    box(0,0,-.55,6.18,6.18,.16,'ink')
+    box(0,0,-.71,6.34,6.34,.18,'base')
+    box(0,-3.18,-.68,6.16,.045,.05,accent)
+    for side in (-1,1):
+        box(side*3.1,0,-.52,.04,6,.05,accent)
+        box(side*2.92,2.73,1.65,.19,.19,3.38,'base')
+        box(side*2.92,2.62,1.66,.06,.05,3.15,accent)
+        box(side*3,.68,1.61,.21,.19,3.2,'base')
+        box(side*3,.56,1.93,.05,.06,2.45,'white')
+        for j in range(11):
+            box(side*(.9+j*.166),-3.14,-.35,.09,.055,.14,'black')
+        for y in [1,2.3]:
+            box(side*2.84,y,2.74,.12,1.15,.09,'white')
+    for x in [-2,0,2]:
+        box(x,2.84,3.16,1.66,.13,.21,'base')
+    if i==0:
+        for x in [-2.04,-.72,.6,1.92]:
+            for j in range(2):
+                cyl(x,1.34+j*.61,2.78,.25,.051,'black')
+                cyl(x,1.34+j*.61,2.81,.15,.028,'steel')
+                cyl(x,1.34+j*.61,2.83,.073,.03,'ink')
+            for j in range(10):
+                box(x-.134,.852,.27+j*.24,.41,.024,.02,'cyan' if j%4==1 else 'steel')
+        for y in [-2.53,-1.7,-.87,-.04]:
+            for side in [-1,1]:
+                box(side*.48,y,.04,.52,.72,.02,'steel')
+                for j in range(7):
+                    box(side*.48,y-.26+j*.086,.06,.45,.04,.02,'ink')
+        for side in [-1,1]:
+            for j in range(3):
+                cyl(side*2.65,-.12+j*.13,.64,.045,1.5,'blue' if j else 'cyan','Y')
+    if i==1:
+        for x in [-1.4,0,1.4]:
+            box(x,2.8,1.47,.03,.04,.62,'steel')
+        for x in [1.2,1.76,2.32]:
+            box(x,2.06,1.41,.46,.54,.53,'white')
+            box(x,1.78,1.48,.35,.04,.21,'ink')
+            box(x,1.75,1.49,.26,.02,.1,'cyan')
+            for j in [-1,1]:
+                cyl(x+j*.09,1.73,1.3,.04,.03,'red' if j<0 else 'teal','Y')
+        for x,y in [(-1.63,1.38),(.97,-1.28)]:
+            box(x,y,1.225,.83,.32,.05,'steel')
+            for j in range(3):
+                box(x,y-.1+j*.094,1.26,.73,.05,.02,'ink')
+        for x in [-1.51,1.51]:
+            box(x,-2.53,.99,.64,.1,.43,'teal')
+            for side in [-1,1]:
+                box(x+side*.24,-2.48,.87,.035,.05,.43,'base')
+        for j in range(6):
+            cyl(-.63+.19*j,1.63,1.37,.066,.4,'purple' if j%2 else 'blue')
+            cyl(-.63+.19*j,1.63,1.59,.077,.066,'white')
+        box(-.15,1.63,1.2,1.2,.29,.1,'white')
+    if i==2:
+        for x in [-2,-.49]:
+            for j in range(3):
+                cyl(x,.967,2.08+j*.1,.031,.35,'ink','X')
+        for x in [-1.58,1.42]:
+            for j in [-1,1]:
+                cyl(x+j*.83,-1.12,.97,.67,.09,'base','X')
+                box(x+j*.62,-1.12,.43,.16,1.23,.29,'steel')
+            box(x,-1.49,1.7,.43,.04,.14,'black')
+            for j in range(3):
+                box(x-.13+j*.13,-1.53,1.7,.061,.03,.047,'mint')
+        for j in range(3):
+            cyl(2.65-j*.17,.39,1.53,.06,2.77,'orange' if j==1 else 'steel')
+            cyl(2.65-j*.17,1.61,2.92,.06,2.48,'orange' if j==1 else 'steel','Y')
     part('sensor_'+key,0,-3.14,-.21,1.1,.11,.24,'mint')
 bpy.ops.wm.save_as_mainfile(filepath=str(out/'facility.blend'),compress=True)
 bpy.ops.export_scene.gltf(filepath=str(out/'facility.glb'),export_format='GLB')
