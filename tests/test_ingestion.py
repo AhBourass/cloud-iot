@@ -6,7 +6,28 @@ from fastapi.testclient import TestClient
 from app.main import app
 from app.mqtt_client import handle_message
 
-client = TestClient(app)
+client = TestClient(app, headers={"X-API-Key": "test-only"})
+
+
+@pytest.fixture(autouse=True)
+def configure_key(monkeypatch):
+    monkeypatch.setattr("app.config.API_WRITE_KEY", "test-only")
+
+
+@pytest.mark.parametrize("expected,provided,code", [
+    ("test-only", None, 401), ("test-only", "wrong", 401), ("", "test-only", 503),
+])
+def test_write_protection(monkeypatch, expected, provided, code):
+    monkeypatch.setattr("app.config.API_WRITE_KEY", expected)
+    writes = []
+    monkeypatch.setattr("app.main.influx.write_reading", lambda *args: writes.append(args))
+    headers = {"X-API-Key": provided} if provided else {}
+    response = TestClient(app).post("/devices/test/readings", headers=headers,
+                                    json={"temperature": 21, "humidity": 45})
+    assert response.status_code == code
+    assert not writes
+
+
 TOPIC = "devices/esp32-01/telemetry"
 
 

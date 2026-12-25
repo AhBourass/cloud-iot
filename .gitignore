@@ -7,3 +7,6 @@ venv/
 mosquitto/passwd
 node_modules/
 *.blend1
+
+.env.*
+!.env.example

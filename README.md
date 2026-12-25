@@ -1,11 +1,11 @@
-# Cloud-IoT : Infrastructure DevOps CI/CD
+# Cloud-IoT : Infrastructure DevOps CI
 
 ![CI](https://github.com/AhBourass/cloud-iot/actions/workflows/ci.yml/badge.svg)
 
 Chaîne IoT de bout en bout : un boîtier publie des mesures en MQTT, une API les valide
 et les stocke dans une base de séries temporelles, et une stack de supervision permet de
 visualiser à la fois les données et la santé du système. Le tout est conteneurisé et
-vérifié automatiquement par une pipeline CI/CD.
+vérifié automatiquement par une pipeline CI.
 
 Projet académique, 2026.
 
@@ -39,17 +39,25 @@ Deux plans distincts :
 
 ## Démarrage rapide
 
-Prérequis : Docker et Docker Compose v2.
+Prérequis : Docker, Docker Compose v2 et Python 3.11 ou plus récent.
 
 ```bash
 git clone https://github.com/AhBourass/cloud-iot.git
 cd cloud-iot
-cp .env.example .env        # PowerShell : Copy-Item .env.example .env
-docker compose up -d --build
+python3 scripts/bootstrap.py  # Windows : py scripts/bootstrap.py
+docker compose --profile demo up -d --build --wait
 docker compose ps           # vérifier les services actifs
 ```
 
-Pensez à modifier les valeurs de `.env` (mots de passe, token) avant tout usage réel.
+Sur une installation neuve, le script crée `.env` avec des secrets aléatoires, initialise
+InfluxDB puis crée deux jetons limités au bucket. Relancer le script conserve les valeurs
+existantes. Pour les démarrages suivants, seule la commande Compose est nécessaire.
+Conserver une copie privée de `.env` avec les sauvegardes. Sur une installation existante,
+ne pas supprimer ce fichier et ne pas remplacer les mots de passe InfluxDB ou Grafana
+uniquement dans le fichier. Les comptes sont persistants et doivent être modifiés dans
+les services. Pour migrer une ancienne installation, remplacer les secrets d’exemple
+dans les services et le fichier, ajouter API_WRITE_KEY (32 octets aléatoires en hexadécimal),
+puis exécuter le script pour les jetons limités.
 
 ## Services et ports
 
@@ -63,9 +71,9 @@ Pensez à modifier les valeurs de `.env` (mots de passe, token) avant tout usage
 
 ## Tester la chaîne
 
-Au premier démarrage, `mqtt-init` crée les comptes API et boîtier dans le volume
-`mosquitto_auth`, puis se termine avec le code 0. Si le fichier existe déjà, il est conservé.
-Les identifiants MQTT du fichier `.env` doivent alors correspondre aux comptes existants.
+Lors du démarrage, `mqtt-init` prépare les comptes et les permissions dans le volume
+`mosquitto_auth` à partir de `.env`. Les deux comptes sont gérés par Compose. Après
+rotation MQTT, recréer le broker et les clients pour relire les identifiants.
 
 Pour simuler trois boîtiers qui publient toutes les cinq secondes, exécuter dans PowerShell
 
@@ -248,7 +256,7 @@ pytest -v
 
 Les tests utilisent des mocks : ni broker ni base de données ne sont nécessaires.
 
-## CI/CD
+## CI
 
 À chaque push sur `main` et à chaque pull request, le workflow `.github/workflows/ci.yml` exécute :
 
@@ -257,7 +265,30 @@ Les tests utilisent des mocks : ni broker ni base de données ne sont nécessair
    build de l'image Docker, puis scan Trivy de l'image. La pipeline échoue sur toute
    vulnérabilité de sévérité HIGH ou CRITICAL pour laquelle un correctif existe.
 
+3. **integration** : démarre une pile isolée sur le runner, valide les règles Prometheus,
+   les trois capteurs, les droits HTTP et MQTT, les ports locaux et le jumeau numérique.
+   Cette CI ne publie aucune image et ne déploie pas sur un serveur distant.
+
 ## Sécurité
+
+| Client | Autorisation |
+|---|---|
+| Simulateur | Publier sur les trois topics de télémétrie déclarés dans Compose |
+| API MQTT | Lire devices/+/telemetry et publier sur healthcheck |
+| FastAPI | Lire et écrire dans le bucket de télémétrie |
+| Grafana | Lire ce bucket |
+| HTTP | Lecture locale libre, POST protégé par X-API-Key |
+
+Pour tester une écriture dans Swagger, cliquer sur **Authorize** et saisir la valeur de
+`API_WRITE_KEY` conservée dans `.env`. Ne pas afficher cette valeur pendant la présentation.
+Sans configuration de clé, l’écriture HTTP renvoie 503. Une clé absente ou incorrecte
+renvoie 401. Le simulateur utilise MQTT et ne dépend pas de cette clé.
+
+Pour vérifier ces contrôles, lancer `py scripts/check_access.py` sur la pile de démonstration.
+Le test écrit une mesure pour `ci-check` et vérifie le refus MQTT avec le compte de l’API.
+Les données des trois salles restent séparées. La commande `docker compose config` peut
+afficher les secrets. Utiliser `docker compose config -q` pour valider sans les afficher.
+
 
 - L'API tourne avec un utilisateur non-root dans le conteneur.
 - Les secrets sont lus dans `.env`, ignoré par Git (`.env.example` documente les variables).
@@ -268,10 +299,11 @@ Les tests utilisent des mocks : ni broker ni base de données ne sont nécessair
 
 ## Limites connues et pistes d'amélioration
 
-  - Mosquitto est authentifié (`password_file`) mais sans TLS ni ACL par topic : les identifiants
-    circulent en clair sur le port 1883.
-- Tous les ports sont publiés pour faciliter les tests locaux : en production, un reverse proxy
-  avec TLS serait le seul point d'entrée.
+- Les six ports sont limités à 127.0.0.1. HTTP et MQTT ne sont pas chiffrés.
+  Les commandes du simulateur sont accessibles localement sans connexion.
+  Pour un accès distant, prévoir TLS et une authentification utilisateur.
+- Le compte MQTT des capteurs est partagé. Les trois identifiants de topics sont
+  aussi déclarés dans Compose. Mettre à jour les ACL en cas de changement.
 - Le client MQTT est intégré à l'API : avec plusieurs réplicas, chaque message serait traité
   plusieurs fois. Piste : un worker d'ingestion séparé ou les shared subscriptions MQTT 5.
 - Un seul broker et une seule instance InfluxDB : pas de haute disponibilité.

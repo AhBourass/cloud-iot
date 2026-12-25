@@ -32,6 +32,25 @@ jobs:
       - name: Tests (pytest)
         run: pytest -v
 
+  integration:
+    needs: lint-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Initialiser les identifiants temporaires
+        run: python3 scripts/bootstrap.py
+      - name: Démarrer la plateforme
+        run: docker compose --profile demo up -d --build --wait --wait-timeout 180
+      - name: Vérifier Prometheus et la chaîne IoT
+        run: |
+          docker compose exec -T prometheus promtool check config /etc/prometheus/prometheus.yml
+          python3 scripts/check_demo.py
+          python3 scripts/check_access.py
+      - name: Arrêter les services du runner
+        if: always()
+        run: docker compose --profile demo down
+
   docker-scan:
     needs: lint-test
     runs-on: ubuntu-latest

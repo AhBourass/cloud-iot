@@ -10,3 +10,5 @@ INFLUX_URL = os.getenv("INFLUX_URL", "http://localhost:8086")
 INFLUX_TOKEN = os.getenv("INFLUX_TOKEN", "")
 INFLUX_ORG = os.getenv("INFLUX_ORG", "cloud-iot")
 INFLUX_BUCKET = os.getenv("INFLUX_BUCKET", "telemetry")
+
+API_WRITE_KEY = os.getenv("API_WRITE_KEY", "")

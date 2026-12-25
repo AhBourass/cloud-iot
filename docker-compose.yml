@@ -13,11 +13,20 @@ services:
     entrypoint: ["/bin/sh", "-ec"]
     command:
       - |
-        if [ -s /auth/passwd ]; then exit 0; fi
         umask 077
         test -n "$$MQTT_API_USER" && test -n "$$MQTT_API_PASSWORD" || exit 1
         test -n "$$MQTT_DEVICE_USER" && test -n "$$MQTT_DEVICE_PASSWORD" || exit 1
         test "$$MQTT_DEVICE_USER" != "$$MQTT_API_USER"
+        for user in "$$MQTT_API_USER" "$$MQTT_DEVICE_USER"; do
+          case "$$user" in *[!A-Za-z0-9_-]*) exit 1 ;; esac
+        done
+        printf 'user %s\ntopic read devices/+/telemetry\ntopic write healthcheck\n' "$$MQTT_API_USER" > /auth/acl.tmp
+        printf 'user %s\n' "$$MQTT_DEVICE_USER" >> /auth/acl.tmp
+        for device in esp32-01 arduino-01 esp32-02; do
+          echo "topic write devices/$$device/telemetry" >> /auth/acl.tmp
+        done
+        chown mosquitto:mosquitto /auth/acl.tmp
+        mv /auth/acl.tmp /auth/acl
         mosquitto_passwd -b -c /auth/passwd.tmp "$$MQTT_API_USER" "$$MQTT_API_PASSWORD"
         mosquitto_passwd -b /auth/passwd.tmp "$$MQTT_DEVICE_USER" "$$MQTT_DEVICE_PASSWORD"
         chown mosquitto:mosquitto /auth/passwd.tmp
@@ -26,6 +35,9 @@ services:
   simulator:
     profiles: ["demo"]
     build: .
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     command: ["uvicorn", "scripts.twin:app", "--host", "0.0.0.0", "--port", "8080"]
     ports:
       - "127.0.0.1:8080:8080"
@@ -48,8 +60,11 @@ services:
         condition: service_completed_successfully
     image: eclipse-mosquitto:2
     container_name: mosquitto
+    environment:
+      MQTT_API_USER: ${MQTT_API_USER}
+      MQTT_API_PASSWORD: ${MQTT_API_PASSWORD}
     ports:
-      - "1883:1883"
+      - "127.0.0.1:1883:1883"
     volumes:
       - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
       - mosquitto_auth:/mosquitto/auth:ro
@@ -57,7 +72,7 @@ services:
     networks:
       - iot-net
     healthcheck:
-      test: ["CMD-SHELL", "mosquitto_pub -h localhost -p 1883 -u ${MQTT_API_USER} -P ${MQTT_API_PASSWORD} -t healthcheck -m ping || exit 1"]
+      test: ["CMD-SHELL", 'mosquitto_pub -h localhost -u "$$MQTT_API_USER" -P "$$MQTT_API_PASSWORD" -t healthcheck -m ping']
       interval: 10s
       timeout: 5s
       retries: 5
@@ -89,16 +104,20 @@ services:
 
   api:
     build: .
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     container_name: api
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     environment:
       MQTT_HOST: mosquitto
       MQTT_PORT: 1883
       MQTT_USER: ${MQTT_API_USER}
       MQTT_PASSWORD: ${MQTT_API_PASSWORD}
       INFLUX_URL: http://influxdb:8086
-      INFLUX_TOKEN: ${INFLUX_TOKEN}
+      API_WRITE_KEY: ${API_WRITE_KEY:-}
+      INFLUX_TOKEN: ${INFLUX_API_TOKEN:-}
       INFLUX_ORG: ${INFLUX_ORG}
       INFLUX_BUCKET: ${INFLUX_BUCKET}
     depends_on:
@@ -141,13 +160,13 @@ services:
     image: grafana/grafana:11.2.0
     container_name: grafana
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     environment:
       GF_SECURITY_ADMIN_USER: ${GRAFANA_USER}
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD}
       INFLUX_ORG: ${INFLUX_ORG}
       INFLUX_BUCKET: ${INFLUX_BUCKET}
-      INFLUX_TOKEN: ${INFLUX_TOKEN}
+      INFLUX_TOKEN: ${INFLUX_GRAFANA_TOKEN:-}
     volumes:
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
       - ./grafana/dashboards:/etc/grafana/cloud-iot:ro

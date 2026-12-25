@@ -1,11 +1,13 @@
 import logging
+import secrets
+from fastapi.security import APIKeyHeader
 from datetime import datetime, timezone
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, HTTPException, Path, Query, Response
+from fastapi import Depends, FastAPI, HTTPException, Path, Query, Response
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
-from app import influx, monitor
+from app import config, influx, monitor
 from app.models import Telemetry
 from app.rooms import ROOMS, status
 from app.mqtt_client import create_client
@@ -58,7 +60,17 @@ def ready(response: Response):
     return report
 
 
-@app.post("/devices/{device_id}/readings", status_code=201)
+write_key = APIKeyHeader(name="X-API-Key", auto_error=False)
+
+
+def authorize_write(key: str | None = Depends(write_key)):
+    if not config.API_WRITE_KEY:
+        raise HTTPException(503, "Écriture HTTP désactivée")
+    if not key or not secrets.compare_digest(key.encode(), config.API_WRITE_KEY.encode()):
+        raise HTTPException(401, "Clé API absente ou incorrecte")
+
+
+@app.post("/devices/{device_id}/readings", status_code=201, dependencies=[Depends(authorize_write)])
 def ingest(
     reading: Telemetry,
     device_id: str = Path(pattern=influx.DEVICE_ID_PATTERN),
